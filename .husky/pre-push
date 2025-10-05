@@ -1,0 +1,28 @@
+#!/usr/bin/env sh
+# Husky pre-push hook: run tests for changed files before pushing
+set -euo pipefail
+
+# Get changed files between current branch and its upstream, with fallbacks for new branches
+CHANGED_FILES=$(\
+  git diff --name-only @{upstream}...HEAD 2>/dev/null \
+  || git diff --name-only origin/main...HEAD 2>/dev/null \
+  || git diff --name-only --cached 2>/dev/null \
+  || true
+)
+
+if [ -z "$CHANGED_FILES" ]; then
+  echo "No changes to test. Exiting..."
+  exit 0
+fi
+
+# Check for frontend changes
+if echo "$CHANGED_FILES" | grep -q -E '\.(ts|tsx|js|jsx)$'; then
+  echo "🚀 Running frontend tests..."
+  npm run test:run
+else
+  echo "ℹ️  No frontend changes detected. Skipping frontend tests."
+fi
+
+echo "✅ All tests passed!"
+
+exit 0

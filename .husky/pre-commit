@@ -1,0 +1,30 @@
+#!/usr/bin/env sh
+# Husky pre-commit hook: run frontend checks on staged file areas
+set -euo pipefail
+
+# Get staged files (Added, Copied, Modified)
+STAGED_FILES=$(git diff --cached --name-only --diff-filter=ACM || true)
+
+if [ -z "$STAGED_FILES" ]; then
+  echo "No staged files to lint."
+  exit 0
+fi
+
+# Split into
+FRONTEND_FILES=$(printf "%s\n" "$STAGED_FILES" || true)
+FRONTEND_LINT_FILES=$(printf "%s\n" "$FRONTEND_FILES" | grep -E '\.(ts|tsx|js|jsx)$' || true)
+
+# --- Frontend (TypeScript/React) - eslint only (tests moved to pre-push) ---
+if [ -n "$FRONTEND_FILES" ]; then
+  echo "Running frontend lint:ci"
+  if [ -n "$FRONTEND_LINT_FILES" ]; then
+    echo "Auto-fixing staged frontend files with ESLint..."
+    npx --yes eslint --fix -- $FRONTEND_LINT_FILES || true
+    # Re-stage exactly the originally staged set (all types) after potential fixes
+    git add -- $(printf "%s" "$STAGED_FILES")
+    echo "Running lint check via npm..."
+    npm run lint
+  fi
+fi
+
+exit 0
